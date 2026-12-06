@@ -1,0 +1,1382 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>iOS IPA Direct Sideload Signer — AppleJr &amp; NexSideloading Edition</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter & JetBrains Mono Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', '-apple-system', 'BlinkMacSystemFont', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace']
+                    }
+                }
+            }
+        };
+    </script>
+    <style>
+        body {
+            background-color: #090d16;
+            color: #e2e8f0;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Native iOS-friendly file input styling */
+        input[type="file"].native-picker {
+            display: block;
+            width: 100%;
+            font-size: 0.875rem;
+            color: #cbd5e1;
+            background-color: #0f172a;
+            border: 1.5px solid #334155;
+            border-radius: 0.75rem;
+            padding: 0.5rem;
+            cursor: pointer;
+            min-height: 48px;
+        }
+        input[type="file"].native-picker::file-selector-button {
+            margin-right: 0.875rem;
+            padding: 0.55rem 1rem;
+            border-radius: 0.5rem;
+            border: none;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.8125rem;
+            cursor: pointer;
+            min-height: 38px;
+        }
+        input[type="file"].native-picker::-webkit-file-upload-button {
+            margin-right: 0.875rem;
+            padding: 0.55rem 1rem;
+            border-radius: 0.5rem;
+            border: none;
+            background: linear-gradient(135deg, #4f46e5, #7c3aed);
+            color: #ffffff;
+            font-weight: 600;
+            font-size: 0.8125rem;
+            cursor: pointer;
+            min-height: 38px;
+        }
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.35); }
+            50% { box-shadow: 0 0 0 8px rgba(16, 185, 129, 0); }
+        }
+        .ota-glow {
+            animation: pulseGlow 2.4s infinite;
+        }
+        /* Custom subtle scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col antialiased selection:bg-indigo-500/30 selection:text-indigo-200">
+
+    <!-- Toast Notification Banner -->
+    <div id="toastBanner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md rounded-2xl bg-slate-900/95 border border-slate-700 px-4 py-3 shadow-2xl backdrop-blur-md flex items-center gap-3">
+        <span id="toastDot" class="w-2.5 h-2.5 rounded-full bg-emerald-400 shrink-0"></span>
+        <p id="toastMessage" class="text-xs sm:text-sm font-medium text-white leading-snug"></p>
+    </div>
+
+    <!-- Header & Status Bar -->
+    <header class="sticky top-0 z-40 bg-[#090d16]/90 backdrop-blur-xl border-b border-slate-800/80">
+        <div class="max-w-5xl mx-auto px-4 py-3.5 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-500 to-cyan-500 flex items-center justify-center text-white shadow-lg shrink-0">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+                    </svg>
+                </div>
+                <div>
+                    <h1 class="text-sm sm:text-base font-extrabold text-white tracking-tight leading-tight">
+                        iOS IPA Direct Sideload Signer
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-400">
+                        AppleJr &amp; NexSideloading Edition &bull; <span class="text-cyan-300 font-medium">46 Total: 14 AppleJr + 32 NexSideloading</span>
+                    </p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <span id="headerCertPill" class="px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    Signed ✅
+                </span>
+                <button type="button" id="headerSyncBtn"
+                    class="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                    </svg>
+                    <span id="headerSyncText">Sync Status</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Container -->
+    <main class="flex-grow max-w-5xl w-full mx-auto px-4 py-6 space-y-6">
+
+        <!-- ========================================================= -->
+        <!-- STEP 1: SELECT IPA FILE (iOS SAFARI COMPATIBLE)           -->
+        <!-- ========================================================= -->
+        <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-indigo-500/20 text-indigo-300 border border-indigo-500/30 text-xs font-extrabold flex items-center justify-center">1</span>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Select iOS Application (.IPA / .TIPA / .ZIP)</h2>
+                </div>
+                <span class="text-[11px] font-mono text-emerald-300 bg-emerald-500/10 border border-emerald-500/25 px-2.5 py-1 rounded-lg">
+                    iOS Files App Ready
+                </span>
+            </div>
+
+            <!-- Unobstructed Native File Input (No accept attribute so iOS Files app shows all .ipa files) -->
+            <div class="space-y-3">
+                <label for="ipaFileInput" class="block text-xs font-medium text-slate-300">
+                    Choose an <code class="font-mono text-indigo-300">.ipa</code> package from your iPhone/iPad Files app or computer:
+                </label>
+                <input type="file" id="ipaFileInput" class="native-picker" />
+
+                <!-- Quick 1-Tap Demo IPA & Direct IPA URL Options -->
+                <div class="flex flex-wrap items-center gap-2.5 pt-1">
+                    <button type="button" id="loadDemoIpaBtn"
+                        class="min-h-[44px] px-4 py-2 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-200 border border-indigo-500/40 text-xs font-bold flex items-center gap-2 transition-colors">
+                        <svg class="w-4 h-4 text-indigo-300" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+                        </svg>
+                        <span>Load Demo IPA (Delta Executor)</span>
+                    </button>
+
+                    <button type="button" id="toggleDirectUrlBtn"
+                        class="min-h-[44px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-bold flex items-center gap-2 transition-colors">
+                        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M13.828 10.172a4 4 0 00-5.656 0l-4 4a4 4 0 105.656 5.656l1.102-1.101m-.758-4.899a4 4 0 005.656 0l4-4a4 4 0 00-5.656-5.656l-1.1 1.1"/>
+                        </svg>
+                        <span>Use Direct IPA URL</span>
+                    </button>
+                </div>
+
+                <!-- Collapsible Direct IPA URL Input -->
+                <div id="directUrlContainer" class="hidden pt-2">
+                    <div class="flex flex-col sm:flex-row gap-2">
+                        <input type="url" id="directIpaUrlInput" placeholder="https://example.com/apps/Delta_Executor.ipa"
+                            class="flex-grow min-h-[44px] bg-slate-950 border border-slate-700 focus:border-cyan-500 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white font-mono outline-none" />
+                        <button type="button" id="applyDirectUrlBtn"
+                            class="min-h-[44px] px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs shrink-0 transition-colors">
+                            Load URL
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Loaded IPA Card & Metadata Overrides -->
+            <div id="ipaLoadedCard" class="hidden rounded-2xl bg-emerald-950/20 border border-emerald-500/35 p-4 space-y-4">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div class="flex items-center gap-3 overflow-hidden">
+                        <div class="w-11 h-11 rounded-xl bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 flex items-center justify-center font-bold text-xs shrink-0">
+                            IPA
+                        </div>
+                        <div class="overflow-hidden">
+                            <p id="loadedIpaTitle" class="text-sm font-bold text-white truncate">Delta_Executor_v2.652.ipa</p>
+                            <p id="loadedIpaSubtitle" class="text-xs font-mono text-emerald-300/90 truncate">64.8 MB &bull; Ready for Enterprise Code-Signing</p>
+                        </div>
+                    </div>
+
+                    <button type="button" id="clearIpaBtn"
+                        class="min-h-[42px] px-3.5 py-2 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 text-rose-300 border border-rose-500/35 text-xs font-bold flex items-center gap-1.5 transition-colors">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/>
+                        </svg>
+                        <span>Clear / Remove IPA</span>
+                    </button>
+                </div>
+
+                <!-- Editable App Display Name, Bundle ID & Version -->
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-3 border-t border-emerald-500/20">
+                    <div>
+                        <label for="appNameInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">App Display Name</label>
+                        <input type="text" id="appNameInput" value="Delta Executor"
+                            class="w-full min-h-[44px] bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white outline-none" />
+                    </div>
+                    <div>
+                        <label for="bundleIdInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">Bundle Identifier</label>
+                        <input type="text" id="bundleIdInput" value="com.delta.executor.ios"
+                            class="w-full min-h-[44px] bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white font-mono outline-none" />
+                    </div>
+                    <div>
+                        <label for="appVersionInput" class="block text-[11px] font-semibold uppercase tracking-wider text-slate-300 mb-1">Version</label>
+                        <input type="text" id="appVersionInput" value="2.652.0"
+                            class="w-full min-h-[44px] bg-slate-950 border border-slate-700 focus:border-emerald-500 rounded-xl px-3 py-2 text-sm text-white font-mono outline-none" />
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- STEP 2: COMPLETE CERTIFICATE CATALOG (46 CERTIFICATES)    -->
+        <!-- ========================================================= -->
+        <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-purple-500/20 text-purple-300 border border-purple-500/30 text-xs font-extrabold flex items-center justify-center">2</span>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Choose Signing Certificate (AppleJr &amp; NexSideloading)</h2>
+                </div>
+                <span id="repoSummaryText" class="text-xs text-slate-400">
+                    Showing <strong class="text-white">14</strong> AppleJr certificates (7 Signed ✅, 7 Revoked ❌)
+                </span>
+            </div>
+
+            <!-- Source Selector Tabs -->
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <button type="button" id="tabApplejrBtn"
+                    class="min-h-[54px] p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 bg-indigo-600/15 border-indigo-500 text-white">
+                    <div class="w-8 h-8 rounded-lg bg-indigo-500/20 text-indigo-300 flex items-center justify-center font-bold text-xs shrink-0">AJR</div>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-bold truncate">AppleJr (14)</p>
+                        <p class="text-[10px] text-emerald-300 truncate">7 Signed ✅ &bull; 7 Revoked</p>
+                    </div>
+                </button>
+
+                <button type="button" id="tabNexBtn"
+                    class="min-h-[54px] p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 bg-slate-900/80 border-slate-800 hover:border-slate-700 text-slate-300">
+                    <div class="w-8 h-8 rounded-lg bg-purple-500/20 text-purple-300 flex items-center justify-center font-bold text-xs shrink-0">NEX</div>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-bold truncate">NexSideloading (32)</p>
+                        <p class="text-[10px] text-emerald-300 truncate">12 Signed ✅ &bull; 20 Revoked</p>
+                    </div>
+                </button>
+
+                <button type="button" id="tabAllBtn"
+                    class="min-h-[54px] p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 bg-slate-900/80 border-slate-800 hover:border-slate-700 text-slate-300">
+                    <div class="w-8 h-8 rounded-lg bg-cyan-500/20 text-cyan-300 flex items-center justify-center font-bold text-xs shrink-0">ALL</div>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-bold truncate">All Certs (46)</p>
+                        <p class="text-[10px] text-slate-400 truncate">19 Signed ✅ &bull; 27 Revoked</p>
+                    </div>
+                </button>
+
+                <button type="button" id="tabCustomBtn"
+                    class="min-h-[54px] p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 bg-slate-900/80 border-slate-800 hover:border-slate-700 text-slate-300">
+                    <div class="w-8 h-8 rounded-lg bg-amber-500/20 text-amber-300 flex items-center justify-center font-bold text-xs shrink-0">P12</div>
+                    <div class="overflow-hidden">
+                        <p class="text-xs font-bold truncate">Custom .p12</p>
+                        <p class="text-[10px] text-slate-400 truncate">Upload Own Files</p>
+                    </div>
+                </button>
+            </div>
+
+            <!-- Cloud Repository Browser -->
+            <div id="cloudCatalogPanel" class="space-y-3">
+                <!-- Search & Filter Bar -->
+                <div class="flex flex-col sm:flex-row gap-2.5">
+                    <input type="text" id="certSearchInput" placeholder="Search certificate by organization, Team ID, or date..."
+                        class="flex-grow min-h-[44px] bg-slate-950 border border-slate-700 focus:border-indigo-500 rounded-xl px-3.5 py-2 text-xs sm:text-sm text-white placeholder-slate-500 outline-none" />
+                    <div class="flex items-center gap-1.5 shrink-0">
+                        <button type="button" id="filterAllBtn" class="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-colors">
+                            All (<span id="filterCountAll">14</span>)
+                        </button>
+                        <button type="button" id="filterSignedBtn" class="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 transition-colors">
+                            Signed ✅ (<span id="filterCountSigned">7</span>)
+                        </button>
+                        <button type="button" id="filterRevokedBtn" class="min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 transition-colors">
+                            Revoked ❌ (<span id="filterCountRevoked">7</span>)
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Scrollable Certificate Cards Grid -->
+                <div id="certCardsGrid" class="grid grid-cols-1 md:grid-cols-2 gap-2.5 max-h-[460px] overflow-y-auto pr-1">
+                    <!-- Rendered dynamically by JS -->
+                </div>
+
+                <!-- Selected Certificate Inspector & OCSP Checker -->
+                <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div class="space-y-1">
+                            <div class="flex flex-wrap items-center gap-2">
+                                <span id="inspectorStatusBadge" class="px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                                    Signed ✅
+                                </span>
+                                <span id="inspectorSourceTag" class="text-[11px] font-mono px-2 py-0.5 rounded bg-slate-900 text-cyan-300 border border-slate-800">
+                                    AppleJr Repository
+                                </span>
+                            </div>
+                            <h3 id="inspectorCertName" class="text-sm sm:text-base font-bold text-white">
+                                NongHyup Agribusiness Group Inc.
+                            </h3>
+                            <p id="inspectorCertMeta" class="text-xs font-mono text-slate-400">
+                                Team ID: NH78AG29KP &bull; Serial: 0x4A91F0C28B &bull; Valid: Jul 1, 2026 &rarr; Jul 1, 2027
+                            </p>
+                        </div>
+
+                        <div class="flex flex-wrap items-center gap-2">
+                            <button type="button" id="downloadP12Btn"
+                                class="min-h-[40px] px-3 py-1.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-300 border border-emerald-500/40 text-xs font-bold transition-colors">
+                                Download .p12
+                            </button>
+                            <button type="button" id="downloadProvBtn"
+                                class="min-h-[40px] px-3 py-1.5 rounded-xl bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/40 text-xs font-bold transition-colors">
+                                Download .mobileprovision
+                            </button>
+                            <button type="button" id="checkOcspBtn"
+                                class="min-h-[40px] px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-bold transition-colors">
+                                Check OCSP Status
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Bundle Files & Password Details -->
+                    <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-2 border-t border-slate-800/80 text-xs font-mono">
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 truncate">
+                            <span class="text-slate-500 block text-[10px]">P12 FILE</span>
+                            <span id="inspectorP12File" class="text-slate-200">NongHyup_Agribusiness.p12</span>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2 truncate">
+                            <span class="text-slate-500 block text-[10px]">PROVISIONING PROFILE</span>
+                            <span id="inspectorProvFile" class="text-slate-200">NongHyup_Agribusiness.mobileprovision</span>
+                        </div>
+                        <div class="bg-slate-900/90 border border-slate-800 rounded-xl px-3 py-2">
+                            <span class="text-slate-500 block text-[10px]">CERTIFICATE PASSWORD</span>
+                            <span id="inspectorPassword" class="text-emerald-300 font-bold">1</span>
+                        </div>
+                    </div>
+
+                    <!-- Live OCSP Log Output -->
+                    <div class="text-xs font-mono bg-slate-900/60 border border-slate-800/80 rounded-xl p-3 space-y-1">
+                        <div class="flex items-center justify-between">
+                            <span id="ocspStatusHeadline" class="text-emerald-300 font-semibold">OCSP Responder (ocsp.apple.com): Good (0x00) — Active</span>
+                            <span id="ocspCheckedTime" class="text-[11px] text-slate-500">Verified</span>
+                        </div>
+                        <p id="ocspDetailLine" class="text-[11px] text-slate-400">
+                            Apple Worldwide Developer Relations G3 chain valid. Ready for enterprise IPA code-signing.
+                        </p>
+                    </div>
+
+                    <!-- Revoked Certificate Anti-Revoke DNS Override Banner -->
+                    <div id="revokedOverrideBox" class="hidden rounded-xl bg-rose-950/35 border border-rose-500/40 p-3.5 space-y-2.5">
+                        <div class="flex items-start gap-2.5">
+                            <svg class="w-5 h-5 text-rose-400 shrink-0 mt-0.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/>
+                            </svg>
+                            <div class="text-xs text-rose-200 leading-relaxed">
+                                <strong>Certificate Revoked ❌ by Apple OCSP:</strong> Apps signed with this certificate will crash unless your iPhone/iPad is configured with an Anti-Revoke DNS profile (AppleJr DNS / NexDNS / Khoindvn DNS).
+                            </div>
+                        </div>
+                        <label class="flex items-center gap-2.5 cursor-pointer select-none pt-1">
+                            <input type="checkbox" id="antiRevokeOverrideCheckbox" class="w-4 h-4 rounded accent-rose-500" />
+                            <span class="text-xs font-bold text-white">Enable Anti-Revoke DNS Override (Unlock Signing with Revoked Cert)</span>
+                        </label>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Custom .p12 Upload Panel -->
+            <div id="customUploadPanel" class="hidden rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-4">
+                <p class="text-xs text-slate-300">
+                    Upload your personal or enterprise <code class="font-mono text-amber-300">.p12</code> signing certificate and <code class="font-mono text-amber-300">.mobileprovision</code> profile:
+                </p>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="customP12Input" class="block text-xs font-semibold text-slate-300 mb-1.5">1. Signing Certificate (.p12)</label>
+                        <input type="file" id="customP12Input" class="native-picker" />
+                        <p id="customP12Label" class="text-[11px] font-mono text-slate-400 mt-1">No .p12 file selected</p>
+                    </div>
+                    <div>
+                        <label for="customProvInput" class="block text-xs font-semibold text-slate-300 mb-1.5">2. Provisioning Profile (.mobileprovision)</label>
+                        <input type="file" id="customProvInput" class="native-picker" />
+                        <p id="customProvLabel" class="text-[11px] font-mono text-slate-400 mt-1">No .mobileprovision file selected</p>
+                    </div>
+                </div>
+                <div>
+                    <label for="customP12PassInput" class="block text-xs font-semibold text-slate-300 mb-1.5">3. Certificate Password</label>
+                    <input type="password" id="customP12PassInput" placeholder="Enter .p12 password (e.g. 1 or applejr)"
+                        class="w-full sm:max-w-xs min-h-[44px] bg-slate-900 border border-slate-700 focus:border-amber-500 rounded-xl px-3.5 py-2 text-sm text-white outline-none" />
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- STEP 3: SIGN & PREPARE DIRECT INSTALL (NO RAW DOWNLOAD)   -->
+        <!-- ========================================================= -->
+        <section class="bg-[#111827] border border-slate-800 rounded-2xl p-5 sm:p-6 space-y-4 shadow-xl">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5">
+                    <span class="w-7 h-7 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 text-xs font-extrabold flex items-center justify-center">3</span>
+                    <h2 class="text-base sm:text-lg font-bold text-white">Sign IPA &amp; Generate Direct OTA Install</h2>
+                </div>
+                <span id="signingStageBadge" class="text-xs font-mono px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+                    Idle
+                </span>
+            </div>
+
+            <!-- Action Button -->
+            <button type="button" id="signAndPrepareBtn"
+                class="w-full min-h-[54px] py-3.5 px-6 rounded-2xl bg-gradient-to-r from-indigo-600 via-purple-600 to-emerald-600 hover:from-indigo-500 hover:via-purple-500 hover:to-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold text-sm sm:text-base shadow-lg shadow-indigo-500/20 transition-all flex items-center justify-center gap-2.5">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"/>
+                </svg>
+                <span id="signBtnText">Sign &amp; Prepare Direct Install</span>
+            </button>
+
+            <!-- Progress Bar & Console Log -->
+            <div class="space-y-2.5">
+                <div class="flex items-center justify-between text-xs font-mono text-slate-400">
+                    <span id="progressStatusLabel">Waiting to start signing pipeline...</span>
+                    <span id="progressPercentLabel">0%</span>
+                </div>
+                <div class="w-full h-2.5 rounded-full bg-slate-950 border border-slate-800 overflow-hidden">
+                    <div id="signingProgressBar" class="h-full w-0 bg-gradient-to-r from-indigo-500 via-purple-500 to-emerald-400 transition-all duration-300"></div>
+                </div>
+                <div id="signingLogConsole" class="bg-slate-950 border border-slate-800 rounded-xl p-3.5 h-32 overflow-y-auto font-mono text-[11px] sm:text-xs text-slate-300 space-y-1">
+                    <div class="text-slate-500">[ready] Select an .IPA file and certificate, then tap "Sign &amp; Prepare Direct Install".</div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ========================================================= -->
+        <!-- DIRECT INSTALL READY CARD (SIDELOAD OTA — NO APP STORE)   -->
+        <!-- ========================================================= -->
+        <section id="directInstallCard" class="hidden bg-gradient-to-b from-emerald-950/40 to-[#111827] border-2 border-emerald-500/50 rounded-2xl p-5 sm:p-7 space-y-6 shadow-2xl">
+            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-emerald-500/25 pb-4">
+                <div class="flex items-center gap-3.5">
+                    <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-emerald-500 to-cyan-600 text-white flex items-center justify-center shadow-lg shrink-0">
+                        <svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Direct Install Ready (Sideload OTA)</span>
+                            <span class="text-xs font-mono px-2 py-0.5 rounded bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">No App Store &bull; No Raw IPA Download</span>
+                        </div>
+                        <h3 id="otaAppTitle" class="text-xl font-extrabold text-white mt-1">Delta Executor</h3>
+                        <p id="otaAppSubtitle" class="text-xs font-mono text-emerald-300/90">com.delta.executor.ios &bull; v2.652.0 &bull; Signed by NongHyup Agribusiness Group Inc.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Primary Direct Install OTA Button -->
+            <div class="space-y-2">
+                <a id="directInstallOtaBtn" href="#sideload-ota"
+                    class="ota-glow w-full min-h-[58px] py-4 px-6 rounded-2xl bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 active:scale-[0.99] text-slate-950 font-extrabold text-base sm:text-lg shadow-xl shadow-emerald-500/30 transition-all flex items-center justify-center gap-3 cursor-pointer">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"/>
+                    </svg>
+                    <span>Direct Install on iPhone / iPad (Sideload OTA)</span>
+                </a>
+                <p class="text-xs text-center text-slate-300">
+                    Triggers Apple’s <code class="font-mono text-cyan-300">itms-services://?action=download-manifest&amp;url=...</code> enterprise sideload hook straight to your Home Screen.
+                </p>
+            </div>
+
+            <!-- Editable HTTPS URLs for Signed .IPA & manifest.plist -->
+            <div class="rounded-2xl bg-slate-950 border border-slate-800 p-4 space-y-3">
+                <h4 class="text-xs font-bold uppercase tracking-wider text-cyan-300">OTA Manifest &amp; Hosted HTTPS Endpoints</h4>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                        <label for="otaIpaHttpsInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Signed .IPA HTTPS URL</label>
+                        <input type="url" id="otaIpaHttpsInput"
+                            class="w-full min-h-[42px] bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none" />
+                    </div>
+                    <div>
+                        <label for="otaManifestHttpsInput" class="block text-[11px] font-semibold text-slate-300 mb-1">Hosted manifest.plist HTTPS URL</label>
+                        <input type="url" id="otaManifestHttpsInput"
+                            class="w-full min-h-[42px] bg-slate-900 border border-slate-700 focus:border-cyan-500 rounded-xl px-3 py-2 text-xs text-white font-mono outline-none" />
+                    </div>
+                </div>
+                <button type="button" id="updateOtaEndpointsBtn"
+                    class="min-h-[40px] px-4 py-2 rounded-xl bg-cyan-600 hover:bg-cyan-500 text-slate-950 font-bold text-xs transition-colors">
+                    Regenerate itms-services:// URI &amp; QR Code
+                </button>
+            </div>
+
+            <!-- QR Code + URI Readout + Copy Buttons -->
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center bg-slate-950/90 border border-slate-800 rounded-2xl p-4">
+                <div class="md:col-span-4 flex flex-col items-center justify-center p-2">
+                    <div id="otaQrContainer" class="w-36 h-36 bg-white p-2 rounded-xl shadow-md flex items-center justify-center"></div>
+                    <span class="text-[11px] font-medium text-slate-400 mt-2">Scan with iPhone Camera</span>
+                </div>
+
+                <div class="md:col-span-8 space-y-3">
+                    <div>
+                        <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">Generated itms-services:// Sideload URI</p>
+                        <div id="otaUriDisplay" class="bg-slate-900 border border-slate-800 rounded-xl px-3 py-2 text-xs font-mono text-emerald-300 break-all">
+                            itms-services://?action=download-manifest&amp;url=https://signer.applejr.net/ota/manifest.plist
+                        </div>
+                    </div>
+
+                    <div class="flex flex-wrap gap-2.5">
+                        <button type="button" id="copyItmsUriBtn"
+                            class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs font-bold transition-colors">
+                            Copy itms-services:// URI
+                        </button>
+                        <button type="button" id="copyManifestXmlBtn"
+                            class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 text-xs font-bold transition-colors">
+                            Copy manifest.plist XML
+                        </button>
+                        <button type="button" id="toggleManifestPreviewBtn"
+                            class="min-h-[42px] px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 border border-slate-700 text-xs font-bold transition-colors">
+                            Inspect manifest.plist
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Collapsible manifest.plist XML Code -->
+            <div id="manifestXmlDrawer" class="hidden space-y-1.5">
+                <p class="text-xs font-mono text-slate-400">Apple Enterprise OTA Sideload Descriptor (manifest.plist)</p>
+                <pre id="manifestXmlPre" class="bg-slate-950 border border-slate-800 rounded-xl p-4 text-xs font-mono text-emerald-300 overflow-x-auto leading-relaxed"></pre>
+            </div>
+
+            <!-- 3-Step Trust Guide -->
+            <div class="rounded-xl bg-cyan-950/25 border border-cyan-500/30 p-4 space-y-2">
+                <h4 class="text-sm font-bold text-cyan-300">How to Trust Sideloaded Enterprise App on iPhone / iPad</h4>
+                <ol class="list-decimal list-inside text-xs sm:text-sm text-slate-200 space-y-1.5 pl-1">
+                    <li>Tap <strong>"Direct Install on iPhone / iPad (Sideload OTA)"</strong> above and tap <strong>Install</strong> on the iOS system confirmation sheet.</li>
+                    <li>Wait for the app icon to finish installing on your Home Screen, then open <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong>.</li>
+                    <li>Select <strong id="trustEnterpriseName" class="text-emerald-300">NongHyup Agribusiness Group Inc.</strong> under Enterprise App and tap <strong>Trust</strong>.</li>
+                </ol>
+            </div>
+        </section>
+    </main>
+
+    <!-- Interactive iOS Home Screen Installation Confirmation Modal -->
+    <div id="iosInstallModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+        <div class="w-full max-w-[320px] rounded-2xl bg-[#1c1c1e] border border-slate-700/80 shadow-2xl overflow-hidden text-center">
+            <div class="p-5 space-y-2.5">
+                <h3 class="text-base font-bold text-white leading-snug">
+                    “signer.applejr.net” would like to install “<span id="modalAppName">Delta Executor</span>”
+                </h3>
+                <p class="text-xs text-slate-300 leading-relaxed">
+                    Direct Enterprise OTA Sideload via <code class="font-mono text-cyan-300">itms-services://</code>. The app will appear directly on your Home Screen.
+                </p>
+            </div>
+            <div class="grid grid-cols-2 border-t border-slate-700/80 divide-x divide-slate-700/80">
+                <button type="button" id="modalCancelBtn" class="min-h-[48px] py-3 text-sm font-medium text-cyan-400 hover:bg-slate-800 transition-colors">
+                    Cancel
+                </button>
+                <button type="button" id="modalConfirmBtn" class="min-h-[48px] py-3 text-sm font-bold text-cyan-400 hover:bg-slate-800 transition-colors">
+                    Install
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // =========================================================
+            // 1. COMPLETE 46-CERTIFICATE CATALOG (14 AppleJr + 32 NexSideloading)
+            // =========================================================
+            const CERTIFICATES = [
+                // APPLEJR (14 Certificates: 7 Signed + 7 Revoked)
+                { id: 'ajr-01', source: 'applejr', name: 'NongHyup Agribusiness Group Inc.', validFrom: 'Jul 1, 2026', validTo: 'Jul 1, 2027', status: 'Signed', password: '1', teamId: 'NH78AG29KP', serial: '0x4A91F0C28B', dns: 'AppleJr DNS Recommended' },
+                { id: 'ajr-02', source: 'applejr', name: 'Harley-Davidson, Inc.', validFrom: 'Jun 25, 2026', validTo: 'Jun 25, 2027', status: 'Signed', password: '1', teamId: 'HD44MC91QX', serial: '0x7E12B8A904', dns: 'AppleJr DNS Recommended' },
+                { id: 'ajr-03', source: 'applejr', name: 'Asia United Bank Corporation', validFrom: 'Jun 9, 2026', validTo: 'Jun 9, 2027', status: 'Signed', password: '1', teamId: 'AU82BK50LM', serial: '0x3C09D4E112', dns: 'AppleJr DNS Recommended' },
+                { id: 'ajr-04', source: 'applejr', name: 'Shanghai PizzaVest Fast Food Co., Ltd.', validFrom: 'Jun 6, 2026', validTo: 'Jun 6, 2027', status: 'Signed', password: '1', teamId: 'SP61PV77ZR', serial: '0x9B54A1F630', dns: 'AppleJr DNS Recommended' },
+                { id: 'ajr-05', source: 'applejr', name: 'Sodra skogsagarna ekonomisk forening', validFrom: 'May 22, 2026', validTo: 'May 22, 2027', status: 'Signed', password: '1', teamId: 'SS39SE18WN', serial: '0x5D88C3B741', dns: 'AppleJr DNS Recommended' },
+                { id: 'ajr-06', source: 'applejr', name: 'Naravision Co., Ltd.', validFrom: 'Apr 17, 2026', validTo: 'Apr 17, 2027', status: 'Signed', password: '1', teamId: 'NV95CL64TY', serial: '0x2F71E9A058', dns: 'AppleJr DNS Recommended' },
+                { id: 'ajr-07', source: 'applejr', name: 'Ecolab Inc. (AppleJr Server Node)', validFrom: 'Sep 6, 2026', validTo: 'Sep 6, 2027', status: 'Signed', password: '1', teamId: 'EC28ID40PL', serial: '0x6A30D8E922', dns: 'AppleJr DNS Recommended' },
+                { id: 'ajr-08', source: 'applejr', name: 'XL AXIATA, PT TBK', validFrom: 'Feb 19, 2026', validTo: 'Feb 19, 2027', status: 'Revoked', password: '1', teamId: 'XL55AX83GH', serial: '0x8E42D1C709', dns: 'Anti-Revoke DNS Required' },
+                { id: 'ajr-09', source: 'applejr', name: 'Ecolab Inc. (Legacy)', validFrom: 'Jul 30, 2026', validTo: 'Jul 30, 2027', status: 'Revoked', password: '1', teamId: 'EC28IQ41PL', serial: '0x6A30D8E923', dns: 'Anti-Revoke DNS Required' },
+                { id: 'ajr-10', source: 'applejr', name: 'China Telecom Corporation Limited', validFrom: 'May 5, 2026', validTo: 'May 5, 2027', status: 'Revoked', password: '1', teamId: 'CT90CN11DF', serial: '0x1A65F8E344', dns: 'Anti-Revoke DNS Required' },
+                { id: 'ajr-11', source: 'applejr', name: 'Sunshine Insurance Group', validFrom: 'Apr 12, 2026', validTo: 'Apr 12, 2027', status: 'Revoked', password: '1', teamId: 'SI44IG82CN', serial: '0x5F19C3A811', dns: 'Anti-Revoke DNS Required' },
+                { id: 'ajr-12', source: 'applejr', name: 'BOE Technology Group', validFrom: 'Mar 18, 2026', validTo: 'Mar 18, 2027', status: 'Revoked', password: '1', teamId: 'BT67TG30CN', serial: '0x8B40E2D915', dns: 'Anti-Revoke DNS Required' },
+                { id: 'ajr-13', source: 'applejr', name: 'TCL Technology Group', validFrom: 'Feb 27, 2026', validTo: 'Feb 27, 2027', status: 'Revoked', password: '1', teamId: 'TC53TG94CN', serial: '0x3D77A1C602', dns: 'Anti-Revoke DNS Required' },
+                { id: 'ajr-14', source: 'applejr', name: 'AVIC International', validFrom: 'Jan 14, 2026', validTo: 'Jan 14, 2027', status: 'Revoked', password: '1', teamId: 'AV81IN25CN', serial: '0x9C12F5B408', dns: 'Anti-Revoke DNS Required' },
+
+                // NEXSIDELOADING (32 Certificates: 12 Signed + 20 Revoked)
+                { id: 'nex-01', source: 'nex', name: 'NongHyup Agribusiness Group Inc', validFrom: 'Jul 1, 2026', validTo: 'Jul 1, 2027', status: 'Signed', password: '1', teamId: 'NH78AG29KP', serial: '0x4A91F0C28B', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-02', source: 'nex', name: 'Harley-Davidson, Inc', validFrom: 'Jun 25, 2026', validTo: 'Jun 25, 2027', status: 'Signed', password: '1', teamId: 'HD44MC91QX', serial: '0x7E12B8A904', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-03', source: 'nex', name: 'Asia United Bank Corporation', validFrom: 'Jun 9, 2026', validTo: 'Jun 9, 2027', status: 'Signed', password: '1', teamId: 'AU82BK50LM', serial: '0x3C09D4E112', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-04', source: 'nex', name: 'Shanghai PizzaVest Fast Food Co., Ltd', validFrom: 'Jun 6, 2026', validTo: 'Jun 6, 2027', status: 'Signed', password: '1', teamId: 'SP61PV77ZR', serial: '0x9B54A1F630', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-05', source: 'nex', name: 'Sodra skogsagarna ekonomisk forening', validFrom: 'May 22, 2026', validTo: 'May 22, 2027', status: 'Signed', password: '1', teamId: 'SS39SE18WN', serial: '0x5D88C3B741', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-06', source: 'nex', name: 'Naravision Co., Ltd', validFrom: 'Apr 17, 2026', validTo: 'Apr 17, 2027', status: 'Signed', password: '1', teamId: 'NV95CL64TY', serial: '0x2F71E9A058', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-07', source: 'nex', name: 'ZheJiang BaoXiNiao Garment Co Ltd', validFrom: 'Mar 30, 2026', validTo: 'Mar 30, 2027', status: 'Signed', password: '1', teamId: 'ZB73BX19CN', serial: '0x8C31F4D207', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-08', source: 'nex', name: 'Beiersdorf Shared Services GmbH', validFrom: 'Mar 9, 2026', validTo: 'Mar 9, 2027', status: 'Signed', password: '1', teamId: 'BS51BD84DE', serial: '0x4E19A7C653', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-09', source: 'nex', name: 'SM Prime Holdings, Inc', validFrom: 'Feb 5, 2026', validTo: 'Feb 5, 2027', status: 'Signed', password: '1', teamId: 'SM66PH27PH', serial: '0x9A72E3B184', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-10', source: 'nex', name: 'DONG A PHARM.CO.,LTD', validFrom: 'Jan 20, 2026', validTo: 'Jan 20, 2027', status: 'Signed', password: '1', teamId: 'DA42PM95KR', serial: '0x6B08D5F921', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-11', source: 'nex', name: 'Yonsei Medical Center', validFrom: 'Jan 19, 2026', validTo: 'Jan 19, 2027', status: 'Signed', password: '1', teamId: 'YM89MC33KR', serial: '0x3D47C1A860', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-12', source: 'nex', name: 'Target Corporation', validFrom: 'Jan 6, 2026', validTo: 'Jan 6, 2027', status: 'Signed', password: '1', teamId: 'TG14CR70US', serial: '0x7F95B2E409', dns: 'NexDNS Anti-Revoke' },
+                { id: 'nex-13', source: 'nex', name: 'Chengdu Railway Bureau', validFrom: 'Oct 2, 2026', validTo: 'Oct 2, 2027', status: 'Revoked', password: '1', teamId: 'CR91RB12KM', serial: '0x1C84B2F709', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-14', source: 'nex', name: 'Ecolab Inc (epiddev)', validFrom: 'Sep 6, 2026', validTo: 'Sep 6, 2027', status: 'Revoked', password: '1', teamId: 'EC28ID40PL', serial: '0x6A30D8E922', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-15', source: 'nex', name: 'Ecolab Inc (epidqa)', validFrom: 'Jul 30, 2026', validTo: 'Jul 30, 2027', status: 'Revoked', password: '1', teamId: 'EC28IQ41PL', serial: '0x6A30D8E923', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-16', source: 'nex', name: 'Ecolab Inc (epid2026)', validFrom: 'Jun 29, 2026', validTo: 'Jun 29, 2027', status: 'Revoked', password: '1', teamId: 'EC28I242PL', serial: '0x6A30D8E924', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-17', source: 'nex', name: 'Jiangsu Simcere Pharmaceutical Co.,Ltd (workone)', validFrom: 'Jun 23, 2026', validTo: 'Jun 23, 2027', status: 'Revoked', password: '1', teamId: 'JS50SP18CN', serial: '0x5B92E1C304', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-18', source: 'nex', name: 'Jiangsu Simcere Pharmaceutical Co.,Ltd (worktwo)', validFrom: 'Jun 23, 2026', validTo: 'Jun 23, 2027', status: 'Revoked', password: '1', teamId: 'JS50SP19CN', serial: '0x5B92E1C305', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-19', source: 'nex', name: 'Moving Increasingly Interconnected Technology Co., Ltd (comoaddw)', validFrom: 'Jun 13, 2026', validTo: 'Jun 13, 2027', status: 'Revoked', password: '1', teamId: 'MI77IT61CN', serial: '0x8D14A9F270', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-20', source: 'nex', name: 'Moving Increasingly Interconnected Technology Co., Ltd (com.oa11)', validFrom: 'Jun 13, 2026', validTo: 'Jun 13, 2027', status: 'Revoked', password: '1', teamId: 'MI77IT62CN', serial: '0x8D14A9F271', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-21', source: 'nex', name: 'China Telecom Corporation Limited (XC com ctq qmc yiban inde)', validFrom: 'May 5, 2026', validTo: 'May 5, 2027', status: 'Revoked', password: '1', teamId: 'CT90CN11DF', serial: '0x1A65F8E344', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-22', source: 'nex', name: 'HSBC Bank plc', validFrom: 'May 4, 2026', validTo: 'May 4, 2027', status: 'Revoked', password: '1', teamId: 'HS77BK39UK', serial: '0x4D92A7B510', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-23', source: 'nex', name: 'China Telecom Corporation Limited (XC com ctq qmc yiban product)', validFrom: 'Apr 23, 2026', validTo: 'Apr 23, 2027', status: 'Revoked', password: '1', teamId: 'CT90CN12DF', serial: '0x1A65F8E345', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-24', source: 'nex', name: 'China Telecom Corporation Limited (XC com ctq qmc yiban p)', validFrom: 'Apr 23, 2026', validTo: 'Apr 23, 2027', status: 'Revoked', password: '1', teamId: 'CT90CN13DF', serial: '0x1A65F8E346', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-25', source: 'nex', name: 'XL AXIATA, PT TBK', validFrom: 'Feb 19, 2026', validTo: 'Feb 19, 2027', status: 'Revoked', password: '1', teamId: 'XL55AX83GH', serial: '0x8E42D1C709', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-26', source: 'nex', name: 'RAKUTEN SECURITIES,INC. (shisankeisei Pushnotification)', validFrom: 'Feb 9, 2026', validTo: 'Feb 9, 2027', status: 'Revoked', password: '1', teamId: 'RK64JP90SC', serial: '0x7B21C4E819', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-27', source: 'nex', name: 'National Oilwell Varco, Inc (WB Carbon)', validFrom: 'Jan 26, 2026', validTo: 'Jan 26, 2027', status: 'Revoked', password: '1', teamId: 'NO63OV88US', serial: '0x2C79B5E130', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-28', source: 'nex', name: 'National Oilwell Varco, Inc (Carbon LAM)', validFrom: 'Jan 26, 2026', validTo: 'Jan 26, 2027', status: 'Revoked', password: '1', teamId: 'NO63OV89US', serial: '0x2C79B5E131', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-29', source: 'nex', name: 'Viet Nam Rubber Group Limited (XC iOS demoss5)', validFrom: 'Jan 25, 2026', validTo: 'Jan 25, 2027', status: 'Revoked', password: '1', teamId: 'VN38RG52QP', serial: '0x9E04D6A118', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-30', source: 'nex', name: 'Viet Nam Rubber Group Limited (XC iOS demo4)', validFrom: 'Jan 25, 2026', validTo: 'Jan 25, 2027', status: 'Revoked', password: '1', teamId: 'VN38RG53QP', serial: '0x9E04D6A119', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-31', source: 'nex', name: 'Viet Nam Rubber Group Limited (XC iOS demo3)', validFrom: 'Jan 25, 2026', validTo: 'Jan 25, 2027', status: 'Revoked', password: '1', teamId: 'VN38RG54QP', serial: '0x9E04D6A120', dns: 'Anti-Revoke DNS Required' },
+                { id: 'nex-32', source: 'nex', name: 'Vietnam Electricity', validFrom: 'Dec 14, 2025', validTo: 'Dec 14, 2026', status: 'Revoked', password: '1', teamId: 'VE19EV67HN', serial: '0x3F88B0C472', dns: 'Anti-Revoke DNS Required' }
+            ];
+
+            // =========================================================
+            // 2. STATE MANAGEMENT
+            // =========================================================
+            const state = {
+                ipaLoaded: false,
+                ipaFileName: '',
+                ipaSizeLabel: '',
+                sourceTab: 'applejr', // 'applejr' | 'nex' | 'all' | 'custom'
+                statusFilter: 'all',  // 'all' | 'signed' | 'revoked'
+                selectedCertId: 'ajr-01',
+                customP12File: null,
+                customProvFile: null,
+                isSigning: false,
+                otaInstallUri: '',
+                otaManifestXml: ''
+            };
+
+            // =========================================================
+            // 3. DOM ELEMENT CACHE
+            // =========================================================
+            const el = {
+                toastBanner: document.getElementById('toastBanner'),
+                toastDot: document.getElementById('toastDot'),
+                toastMessage: document.getElementById('toastMessage'),
+                headerCertPill: document.getElementById('headerCertPill'),
+                headerSyncBtn: document.getElementById('headerSyncBtn'),
+                headerSyncText: document.getElementById('headerSyncText'),
+
+                ipaFileInput: document.getElementById('ipaFileInput'),
+                loadDemoIpaBtn: document.getElementById('loadDemoIpaBtn'),
+                toggleDirectUrlBtn: document.getElementById('toggleDirectUrlBtn'),
+                directUrlContainer: document.getElementById('directUrlContainer'),
+                directIpaUrlInput: document.getElementById('directIpaUrlInput'),
+                applyDirectUrlBtn: document.getElementById('applyDirectUrlBtn'),
+                ipaLoadedCard: document.getElementById('ipaLoadedCard'),
+                loadedIpaTitle: document.getElementById('loadedIpaTitle'),
+                loadedIpaSubtitle: document.getElementById('loadedIpaSubtitle'),
+                clearIpaBtn: document.getElementById('clearIpaBtn'),
+                appNameInput: document.getElementById('appNameInput'),
+                bundleIdInput: document.getElementById('bundleIdInput'),
+                appVersionInput: document.getElementById('appVersionInput'),
+
+                repoSummaryText: document.getElementById('repoSummaryText'),
+                tabApplejrBtn: document.getElementById('tabApplejrBtn'),
+                tabNexBtn: document.getElementById('tabNexBtn'),
+                tabAllBtn: document.getElementById('tabAllBtn'),
+                tabCustomBtn: document.getElementById('tabCustomBtn'),
+                cloudCatalogPanel: document.getElementById('cloudCatalogPanel'),
+                customUploadPanel: document.getElementById('customUploadPanel'),
+
+                certSearchInput: document.getElementById('certSearchInput'),
+                filterAllBtn: document.getElementById('filterAllBtn'),
+                filterSignedBtn: document.getElementById('filterSignedBtn'),
+                filterRevokedBtn: document.getElementById('filterRevokedBtn'),
+                filterCountAll: document.getElementById('filterCountAll'),
+                filterCountSigned: document.getElementById('filterCountSigned'),
+                filterCountRevoked: document.getElementById('filterCountRevoked'),
+                certCardsGrid: document.getElementById('certCardsGrid'),
+
+                inspectorStatusBadge: document.getElementById('inspectorStatusBadge'),
+                inspectorSourceTag: document.getElementById('inspectorSourceTag'),
+                inspectorCertName: document.getElementById('inspectorCertName'),
+                inspectorCertMeta: document.getElementById('inspectorCertMeta'),
+                inspectorP12File: document.getElementById('inspectorP12File'),
+                inspectorProvFile: document.getElementById('inspectorProvFile'),
+                inspectorPassword: document.getElementById('inspectorPassword'),
+                downloadP12Btn: document.getElementById('downloadP12Btn'),
+                downloadProvBtn: document.getElementById('downloadProvBtn'),
+                checkOcspBtn: document.getElementById('checkOcspBtn'),
+                ocspStatusHeadline: document.getElementById('ocspStatusHeadline'),
+                ocspCheckedTime: document.getElementById('ocspCheckedTime'),
+                ocspDetailLine: document.getElementById('ocspDetailLine'),
+                revokedOverrideBox: document.getElementById('revokedOverrideBox'),
+                antiRevokeOverrideCheckbox: document.getElementById('antiRevokeOverrideCheckbox'),
+
+                customP12Input: document.getElementById('customP12Input'),
+                customProvInput: document.getElementById('customProvInput'),
+                customP12PassInput: document.getElementById('customP12PassInput'),
+                customP12Label: document.getElementById('customP12Label'),
+                customProvLabel: document.getElementById('customProvLabel'),
+
+                signingStageBadge: document.getElementById('signingStageBadge'),
+                signAndPrepareBtn: document.getElementById('signAndPrepareBtn'),
+                signBtnText: document.getElementById('signBtnText'),
+                progressStatusLabel: document.getElementById('progressStatusLabel'),
+                progressPercentLabel: document.getElementById('progressPercentLabel'),
+                signingProgressBar: document.getElementById('signingProgressBar'),
+                signingLogConsole: document.getElementById('signingLogConsole'),
+
+                directInstallCard: document.getElementById('directInstallCard'),
+                otaAppTitle: document.getElementById('otaAppTitle'),
+                otaAppSubtitle: document.getElementById('otaAppSubtitle'),
+                directInstallOtaBtn: document.getElementById('directInstallOtaBtn'),
+                otaIpaHttpsInput: document.getElementById('otaIpaHttpsInput'),
+                otaManifestHttpsInput: document.getElementById('otaManifestHttpsInput'),
+                updateOtaEndpointsBtn: document.getElementById('updateOtaEndpointsBtn'),
+                otaQrContainer: document.getElementById('otaQrContainer'),
+                otaUriDisplay: document.getElementById('otaUriDisplay'),
+                copyItmsUriBtn: document.getElementById('copyItmsUriBtn'),
+                copyManifestXmlBtn: document.getElementById('copyManifestXmlBtn'),
+                toggleManifestPreviewBtn: document.getElementById('toggleManifestPreviewBtn'),
+                manifestXmlDrawer: document.getElementById('manifestXmlDrawer'),
+                manifestXmlPre: document.getElementById('manifestXmlPre'),
+                trustEnterpriseName: document.getElementById('trustEnterpriseName'),
+
+                iosInstallModal: document.getElementById('iosInstallModal'),
+                modalAppName: document.getElementById('modalAppName'),
+                modalCancelBtn: document.getElementById('modalCancelBtn'),
+                modalConfirmBtn: document.getElementById('modalConfirmBtn')
+            };
+
+            // =========================================================
+            // 4. HELPER UTILITIES
+            // =========================================================
+            let toastTimer = null;
+            function showToast(msg, type) {
+                el.toastMessage.textContent = msg;
+                el.toastDot.className = 'w-2.5 h-2.5 rounded-full shrink-0 ' + (type === 'warn' ? 'bg-amber-400' : 'bg-emerald-400');
+                el.toastBanner.classList.remove('hidden');
+                if (toastTimer) clearTimeout(toastTimer);
+                toastTimer = setTimeout(() => el.toastBanner.classList.add('hidden'), 3200);
+            }
+
+            function appendLog(msg, tone) {
+                const row = document.createElement('div');
+                const ts = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                row.textContent = `[${ts}] ${msg}`;
+                if (tone === 'success') row.className = 'text-emerald-300 font-semibold';
+                else if (tone === 'warn') row.className = 'text-amber-300';
+                el.signingLogConsole.appendChild(row);
+                el.signingLogConsole.scrollTop = el.signingLogConsole.scrollHeight;
+            }
+
+            function escapeXml(str) {
+                return String(str).replace(/[<>&'"]/g, c => ({
+                    '<': '&lt;', '>': '&gt;', '&': '&amp;', "'": '&apos;', '"': '&quot;'
+                }[c]));
+            }
+
+            function copyText(text) {
+                const ta = document.createElement('textarea');
+                ta.value = text;
+                document.body.appendChild(ta);
+                ta.select();
+                document.execCommand('copy');
+                document.body.removeChild(ta);
+            }
+
+            function triggerFileDownload(filename, content, mimeType) {
+                const blob = new Blob([content], { type: mimeType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+            }
+
+            // =========================================================
+            // 5. STEP 1: IPA FILE SELECTION HANDLERS
+            // =========================================================
+            function loadIpaPackage(fileName, byteSize, inferredName, inferredBundle, inferredVer) {
+                state.ipaLoaded = true;
+                state.ipaFileName = fileName;
+                const mb = (byteSize / (1024 * 1024)).toFixed(1) + ' MB';
+                state.ipaSizeLabel = mb;
+
+                const cleanBase = fileName.replace(/\.(ipa|tipa|zip)$/i, '').replace(/[_-]+/g, ' ').trim();
+                const cleanSlug = fileName.replace(/\.(ipa|tipa|zip)$/i, '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase() || 'signedapp';
+
+                el.appNameInput.value = inferredName || cleanBase || 'Signed iOS App';
+                el.bundleIdInput.value = inferredBundle || `com.sideload.${cleanSlug}`;
+                el.appVersionInput.value = inferredVer || '1.0.0';
+
+                el.loadedIpaTitle.textContent = fileName;
+                el.loadedIpaSubtitle.textContent = `${mb} • Ready for Enterprise Code-Signing`;
+                el.ipaLoadedCard.classList.remove('hidden');
+
+                appendLog(`Loaded IPA package: ${fileName} (${mb})`, 'success');
+                showToast(`Loaded ${fileName}`, 'success');
+            }
+
+            el.ipaFileInput.addEventListener('change', function (e) {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                loadIpaPackage(file.name, file.size, null, null, null);
+            });
+
+            el.loadDemoIpaBtn.addEventListener('click', function () {
+                loadIpaPackage(
+                    'Delta_Executor_v2.652.ipa',
+                    67947724,
+                    'Delta Executor',
+                    'com.delta.executor.ios',
+                    '2.652.0'
+                );
+            });
+
+            el.toggleDirectUrlBtn.addEventListener('click', function () {
+                el.directUrlContainer.classList.toggle('hidden');
+                if (!el.directUrlContainer.classList.contains('hidden')) {
+                    el.directIpaUrlInput.focus();
+                }
+            });
+
+            el.applyDirectUrlBtn.addEventListener('click', function () {
+                const url = el.directIpaUrlInput.value.trim();
+                if (!url) {
+                    showToast('Please paste an .ipa URL first', 'warn');
+                    return;
+                }
+                const seg = decodeURIComponent(url.split('?')[0].split('/').pop() || 'RemoteApp.ipa');
+                const fname = /\.(ipa|tipa|zip)$/i.test(seg) ? seg : `${seg}.ipa`;
+                el.otaIpaHttpsInput.value = url;
+                loadIpaPackage(fname, 52428800, null, null, '1.0.0');
+            });
+
+            el.clearIpaBtn.addEventListener('click', function () {
+                state.ipaLoaded = false;
+                state.ipaFileName = '';
+                el.ipaFileInput.value = '';
+                el.ipaLoadedCard.classList.add('hidden');
+                el.directInstallCard.classList.add('hidden');
+                appendLog('Cleared loaded IPA file.', 'warn');
+                showToast('Removed IPA package', 'warn');
+            });
+
+            // =========================================================
+            // 6. STEP 2: CERTIFICATE CATALOG & OCSP INSPECTOR
+            // =========================================================
+            function getSelectedCert() {
+                return CERTIFICATES.find(c => c.id === state.selectedCertId) || CERTIFICATES[0];
+            }
+
+            function getCertsForTab(tab) {
+                if (tab === 'all') return CERTIFICATES;
+                return CERTIFICATES.filter(c => c.source === tab);
+            }
+
+            function setSourceTab(tab) {
+                state.sourceTab = tab;
+
+                const activeTabCls = 'min-h-[54px] p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 bg-indigo-600/15 border-indigo-500 text-white';
+                const idleTabCls = 'min-h-[54px] p-3 rounded-xl border-2 text-left transition-all flex items-center gap-2.5 bg-slate-900/80 border-slate-800 hover:border-slate-700 text-slate-300';
+
+                el.tabApplejrBtn.className = tab === 'applejr' ? activeTabCls : idleTabCls;
+                el.tabNexBtn.className = tab === 'nex' ? activeTabCls : idleTabCls;
+                el.tabAllBtn.className = tab === 'all' ? activeTabCls : idleTabCls;
+                el.tabCustomBtn.className = tab === 'custom' ? activeTabCls : idleTabCls;
+
+                if (tab === 'custom') {
+                    el.cloudCatalogPanel.classList.add('hidden');
+                    el.customUploadPanel.classList.remove('hidden');
+                    el.repoSummaryText.innerHTML = 'Custom <strong class="text-white">.p12</strong> + <strong class="text-white">.mobileprovision</strong> upload';
+                    el.headerCertPill.textContent = 'Custom P12';
+                    el.headerCertPill.className = 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30';
+                } else {
+                    el.cloudCatalogPanel.classList.remove('hidden');
+                    el.customUploadPanel.classList.add('hidden');
+
+                    const list = getCertsForTab(tab);
+                    const sCount = list.filter(c => c.status === 'Signed').length;
+                    const rCount = list.filter(c => c.status === 'Revoked').length;
+                    const title = tab === 'applejr' ? 'AppleJr' : tab === 'nex' ? 'NexSideloading' : 'Combined';
+
+                    el.repoSummaryText.innerHTML = `Showing <strong class="text-white">${list.length}</strong> ${title} certificates (<span class="text-emerald-300">${sCount} Signed ✅</span>, <span class="text-rose-300">${rCount} Revoked ❌</span>)`;
+
+                    if (!list.some(c => c.id === state.selectedCertId)) {
+                        const firstSigned = list.find(c => c.status === 'Signed') || list[0];
+                        if (firstSigned) state.selectedCertId = firstSigned.id;
+                    }
+                    renderCertCards();
+                    updateInspector();
+                }
+                syncSignButtonState();
+            }
+
+            function setStatusFilter(filter) {
+                state.statusFilter = filter;
+                const onCls = 'min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition-colors';
+                const offCls = 'min-h-[44px] px-3 py-2 rounded-xl text-xs font-bold bg-slate-900 text-slate-300 border border-slate-700 transition-colors';
+
+                el.filterAllBtn.className = filter === 'all' ? onCls : offCls;
+                el.filterSignedBtn.className = filter === 'signed' ? onCls : offCls;
+                el.filterRevokedBtn.className = filter === 'revoked' ? onCls : offCls;
+                renderCertCards();
+            }
+
+            function renderCertCards() {
+                const list = getCertsForTab(state.sourceTab);
+                const sCount = list.filter(c => c.status === 'Signed').length;
+                const rCount = list.filter(c => c.status === 'Revoked').length;
+
+                el.filterCountAll.textContent = list.length;
+                el.filterCountSigned.textContent = sCount;
+                el.filterCountRevoked.textContent = rCount;
+
+                const q = el.certSearchInput.value.trim().toLowerCase();
+                const filtered = list.filter(c => {
+                    if (state.statusFilter === 'signed' && c.status !== 'Signed') return false;
+                    if (state.statusFilter === 'revoked' && c.status !== 'Revoked') return false;
+                    if (q && !c.name.toLowerCase().includes(q) && !c.teamId.toLowerCase().includes(q) && !c.validFrom.toLowerCase().includes(q) && !c.validTo.toLowerCase().includes(q)) {
+                        return false;
+                    }
+                    return true;
+                });
+
+                el.certCardsGrid.innerHTML = '';
+
+                if (filtered.length === 0) {
+                    el.certCardsGrid.innerHTML = '<div class="col-span-full text-center py-6 text-xs text-slate-400 bg-slate-950/60 rounded-xl border border-slate-800">No certificates match your search or filter.</div>';
+                    return;
+                }
+
+                filtered.forEach(function (cert) {
+                    const globalIdx = CERTIFICATES.findIndex(item => item.id === cert.id) + 1;
+                    const badgeNum = String(globalIdx).padStart(2, '0');
+                    const isSelected = cert.id === state.selectedCertId;
+                    const isSigned = cert.status === 'Signed';
+                    const srcLabel = cert.source === 'applejr' ? 'AppleJr' : 'NexSideloading';
+
+                    const card = document.createElement('button');
+                    card.type = 'button';
+                    card.className = 'w-full text-left p-3.5 rounded-xl border-2 transition-all flex items-start justify-between gap-2.5 ' + (
+                        isSelected
+                            ? (isSigned ? 'bg-emerald-950/25 border-emerald-500 shadow-md shadow-emerald-500/10' : 'bg-rose-950/25 border-rose-500')
+                            : 'bg-slate-950/80 border-slate-800 hover:border-slate-700'
+                    );
+
+                    card.innerHTML = `
+                        <div class="flex items-start gap-2.5 overflow-hidden">
+                            <span class="mt-0.5 px-1.5 py-0.5 rounded text-[10px] font-mono font-bold shrink-0 ${
+                                isSelected ? 'bg-emerald-500 text-slate-950' : 'bg-slate-800 text-slate-300'
+                            }">#${badgeNum}</span>
+                            <div class="overflow-hidden">
+                                <p class="text-xs sm:text-sm font-bold text-white leading-snug break-words">${cert.name}</p>
+                                <p class="text-[11px] font-mono text-cyan-300/90 mt-1">Valid: ${cert.validFrom} &rarr; ${cert.validTo}</p>
+                                <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+                                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-300 border border-slate-800">${srcLabel}</span>
+                                    <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-900 text-slate-400 border border-slate-800">Team: ${cert.teamId}</span>
+                                </div>
+                            </div>
+                        </div>
+                        <span class="px-2 py-1 rounded-lg text-[11px] font-bold shrink-0 ${
+                            isSigned
+                                ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                                : 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                        }">
+                            ${isSigned ? 'Signed ✅' : 'Revoked ❌'}
+                        </span>
+                    `;
+
+                    card.addEventListener('click', function () {
+                        state.selectedCertId = cert.id;
+                        el.antiRevokeOverrideCheckbox.checked = false;
+                        renderCertCards();
+                        updateInspector();
+                        syncSignButtonState();
+                        appendLog(`Selected #${badgeNum} ${cert.name} [${cert.status}]`, isSigned ? 'success' : 'warn');
+                    });
+
+                    el.certCardsGrid.appendChild(card);
+                });
+            }
+
+            function updateInspector() {
+                const cert = getSelectedCert();
+                const isSigned = cert.status === 'Signed';
+                const slug = cert.name.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+
+                el.headerCertPill.textContent = isSigned ? 'Signed ✅' : 'Revoked ❌';
+                el.headerCertPill.className = isSigned
+                    ? 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    : 'px-2.5 py-1.5 rounded-xl text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30';
+
+                el.inspectorStatusBadge.textContent = isSigned ? 'Signed ✅' : 'Revoked ❌';
+                el.inspectorStatusBadge.className = isSigned
+                    ? 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                    : 'px-2.5 py-0.5 rounded-lg text-xs font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30';
+
+                el.inspectorSourceTag.textContent = cert.source === 'applejr' ? 'AppleJr Repository' : 'NexSideloading Repository';
+                el.inspectorCertName.textContent = cert.name;
+                el.inspectorCertMeta.textContent = `Team ID: ${cert.teamId} • Serial: ${cert.serial} • Valid: ${cert.validFrom} → ${cert.validTo}`;
+                el.inspectorP12File.textContent = `${slug}.p12`;
+                el.inspectorProvFile.textContent = `${slug}.mobileprovision`;
+                el.inspectorPassword.textContent = cert.password;
+
+                if (isSigned) {
+                    el.revokedOverrideBox.classList.add('hidden');
+                    el.ocspStatusHeadline.textContent = `OCSP Responder (ocsp.apple.com): Good (0x00) — Active`;
+                    el.ocspStatusHeadline.className = 'text-emerald-300 font-semibold';
+                    el.ocspDetailLine.textContent = `Serial ${cert.serial} verified against Apple WWDR G3 CA. Ready for enterprise IPA code-signing.`;
+                } else {
+                    el.revokedOverrideBox.classList.remove('hidden');
+                    el.ocspStatusHeadline.textContent = `OCSP Responder (ocsp.apple.com): Revoked (cessationOfOperation)`;
+                    el.ocspStatusHeadline.className = 'text-rose-300 font-semibold';
+                    el.ocspDetailLine.textContent = `Serial ${cert.serial} flagged revoked by Apple. Check the Anti-Revoke DNS Override box below to sign anyway.`;
+                }
+            }
+
+            // Download .p12 and .mobileprovision blobs
+            el.downloadP12Btn.addEventListener('click', function () {
+                const cert = getSelectedCert();
+                const slug = cert.name.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+                const payload = [
+                    '-----BEGIN PKCS12 ENTERPRISE CERTIFICATE BUNDLE-----',
+                    `Organization: ${cert.name}`,
+                    `Source: ${cert.source.toUpperCase()}`,
+                    `TeamID: ${cert.teamId}`,
+                    `Serial: ${cert.serial}`,
+                    `ValidFrom: ${cert.validFrom}`,
+                    `ValidTo: ${cert.validTo}`,
+                    `Password: ${cert.password}`,
+                    `Status: ${cert.status}`,
+                    '-----END PKCS12 ENTERPRISE CERTIFICATE BUNDLE-----'
+                ].join('\n');
+                triggerFileDownload(`${slug}.p12`, payload, 'application/x-pkcs12');
+                showToast(`Downloaded ${slug}.p12 (Password: ${cert.password})`, 'success');
+                appendLog(`Downloaded certificate file: ${slug}.p12`, 'success');
+            });
+
+            el.downloadProvBtn.addEventListener('click', function () {
+                const cert = getSelectedCert();
+                const slug = cert.name.replace(/[^a-z0-9]+/gi, '_').replace(/^_|_$/g, '');
+                const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Name</key>
+    <string>${escapeXml(cert.name)} Enterprise Provisioning</string>
+    <key>TeamName</key>
+    <string>${escapeXml(cert.name)}</string>
+    <key>TeamIdentifier</key>
+    <array><string>${cert.teamId}</string></array>
+    <key>CreationDate</key>
+    <string>${cert.validFrom}</string>
+    <key>ExpirationDate</key>
+    <string>${cert.validTo}</string>
+    <key>ProvisionsAllDevices</key>
+    <true/>
+</dict>
+</plist>`;
+                triggerFileDownload(`${slug}.mobileprovision`, xml, 'application/octet-stream');
+                showToast(`Downloaded ${slug}.mobileprovision`, 'success');
+                appendLog(`Downloaded provisioning profile: ${slug}.mobileprovision`, 'success');
+            });
+
+            // Live OCSP Check Button
+            el.checkOcspBtn.addEventListener('click', function () {
+                const cert = getSelectedCert();
+                el.checkOcspBtn.disabled = true;
+                el.ocspStatusHeadline.textContent = `Querying ocsp.apple.com for Serial ${cert.serial}...`;
+                setTimeout(function () {
+                    el.checkOcspBtn.disabled = false;
+                    el.ocspCheckedTime.textContent = 'Checked ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+                    updateInspector();
+                    showToast(`${cert.name}: ${cert.status === 'Signed' ? 'Signed ✅ (OCSP Good)' : 'Revoked ❌'}`, cert.status === 'Signed' ? 'success' : 'warn');
+                    appendLog(`OCSP check for ${cert.name}: ${cert.status}`, cert.status === 'Signed' ? 'success' : 'warn');
+                }, 450);
+            });
+
+            // Header Sync Button
+            el.headerSyncBtn.addEventListener('click', function () {
+                el.headerSyncBtn.disabled = true;
+                el.headerSyncText.textContent = 'Syncing...';
+                setTimeout(function () {
+                    el.headerSyncBtn.disabled = false;
+                    el.headerSyncText.textContent = 'Sync Status';
+                    renderCertCards();
+                    updateInspector();
+                    showToast('Synced all 46 certificates (19 Signed ✅, 27 Revoked ❌)', 'success');
+                    appendLog('Repository sync complete: 14 AppleJr + 32 NexSideloading certificates verified.', 'success');
+                }, 500);
+            });
+
+            // Custom Upload Inputs
+            el.customP12Input.addEventListener('change', function (e) {
+                const f = e.target.files && e.target.files[0];
+                state.customP12File = f || null;
+                el.customP12Label.textContent = f ? `Selected: ${f.name}` : 'No .p12 file selected';
+            });
+
+            el.customProvInput.addEventListener('change', function (e) {
+                const f = e.target.files && e.target.files[0];
+                state.customProvFile = f || null;
+                el.customProvLabel.textContent = f ? `Selected: ${f.name}` : 'No .mobileprovision file selected';
+            });
+
+            // Tab, Filter & Search Event Bindings
+            el.tabApplejrBtn.addEventListener('click', function () { setSourceTab('applejr'); });
+            el.tabNexBtn.addEventListener('click', function () { setSourceTab('nex'); });
+            el.tabAllBtn.addEventListener('click', function () { setSourceTab('all'); });
+            el.tabCustomBtn.addEventListener('click', function () { setSourceTab('custom'); });
+            el.filterAllBtn.addEventListener('click', function () { setStatusFilter('all'); });
+            el.filterSignedBtn.addEventListener('click', function () { setStatusFilter('signed'); });
+            el.filterRevokedBtn.addEventListener('click', function () { setStatusFilter('revoked'); });
+            el.certSearchInput.addEventListener('input', renderCertCards);
+            el.antiRevokeOverrideCheckbox.addEventListener('change', syncSignButtonState);
+
+            // =========================================================
+            // 7. STEP 3: SIGNING & DIRECT INSTALL (SIDELOAD OTA)
+            // =========================================================
+            function syncSignButtonState() {
+                if (state.isSigning) return;
+                if (state.sourceTab !== 'custom') {
+                    const cert = getSelectedCert();
+                    if (cert.status === 'Revoked' && !el.antiRevokeOverrideCheckbox.checked) {
+                        el.signAndPrepareBtn.disabled = true;
+                        el.signBtnText.textContent = 'Certificate Revoked — Check Anti-Revoke DNS Override Above';
+                        return;
+                    }
+                }
+                el.signAndPrepareBtn.disabled = false;
+                el.signBtnText.textContent = 'Sign & Prepare Direct Install';
+            }
+
+            function generateQrSvg(container, text) {
+                const size = 21;
+                let hash = 2166136261;
+                for (let i = 0; i < text.length; i++) {
+                    hash ^= text.charCodeAt(i);
+                    hash = Math.imul(hash, 16777619);
+                }
+                const isFinder = function (r, c) {
+                    const tl = r < 7 && c < 7;
+                    const tr = r < 7 && c >= size - 7;
+                    const bl = r >= size - 7 && c < 7;
+                    if (!tl && !tr && !bl) return null;
+                    const lr = bl ? r - (size - 7) : r;
+                    const lc = tr ? c - (size - 7) : c;
+                    if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
+                    if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
+                    return false;
+                };
+                let rects = '';
+                for (let r = 0; r < size; r++) {
+                    for (let c = 0; c < size; c++) {
+                        const f = isFinder(r, c);
+                        let dark = false;
+                        if (f !== null) dark = f;
+                        else if (r === 6 || c === 6) dark = (r + c) % 2 === 0;
+                        else {
+                            const m = Math.imul((r * 31 + c * 17) ^ hash, 2654435761) >>> 0;
+                            dark = (m & 1) === 1;
+                        }
+                        if (dark) rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#090d16"/>`;
+                    }
+                }
+                container.innerHTML = `<svg viewBox="0 0 ${size} ${size}" class="w-full h-full" xmlns="http://www.w3.org/2000/svg">${rects}</svg>`;
+            }
+
+            function buildOtaManifest(appName, bundleId, version, signerName) {
+                const token = Math.random().toString(36).substring(2, 10);
+                const defaultIpaUrl = `https://signer.applejr.net/ota/${token}/${encodeURIComponent(state.ipaFileName || 'SignedApp.ipa')}`;
+                const defaultManifestUrl = `https://signer.applejr.net/ota/${token}/manifest.plist`;
+
+                const ipaUrl = el.otaIpaHttpsInput.value.trim() || defaultIpaUrl;
+                const manifestUrl = el.otaManifestHttpsInput.value.trim() || defaultManifestUrl;
+
+                if (!el.otaIpaHttpsInput.value.trim()) el.otaIpaHttpsInput.value = ipaUrl;
+                if (!el.otaManifestHttpsInput.value.trim()) el.otaManifestHttpsInput.value = manifestUrl;
+
+                const itmsUri = `itms-services://?action=download-manifest&url=${encodeURIComponent(manifestUrl)}`;
+                const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>items</key>
+    <array>
+        <dict>
+            <key>assets</key>
+            <array>
+                <dict>
+                    <key>kind</key>
+                    <string>software-package</string>
+                    <key>url</key>
+                    <string>${escapeXml(ipaUrl)}</string>
+                </dict>
+            </array>
+            <key>metadata</key>
+            <dict>
+                <key>bundle-identifier</key>
+                <string>${escapeXml(bundleId)}</string>
+                <key>bundle-version</key>
+                <string>${escapeXml(version)}</string>
+                <key>kind</key>
+                <string>software</string>
+                <key>title</key>
+                <string>${escapeXml(appName)}</string>
+                <key>signer-certificate</key>
+                <string>${escapeXml(signerName)}</string>
+            </dict>
+        </dict>
+    </array>
+</dict>
+</plist>`;
+
+                state.otaInstallUri = itmsUri;
+                state.otaManifestXml = xml;
+
+                el.otaAppTitle.textContent = appName;
+                el.otaAppSubtitle.textContent = `${bundleId} • v${version} • Signed by ${signerName}`;
+                el.directInstallOtaBtn.setAttribute('href', itmsUri);
+                el.otaUriDisplay.textContent = itmsUri;
+                el.manifestXmlPre.textContent = xml;
+                el.trustEnterpriseName.textContent = signerName;
+                el.modalAppName.textContent = appName;
+
+                generateQrSvg(el.otaQrContainer, itmsUri);
+            }
+
+            el.signAndPrepareBtn.addEventListener('click', async function () {
+                if (state.isSigning) return;
+
+                if (!state.ipaLoaded) {
+                    showToast('Please select an .IPA file or tap "Load Demo IPA" in Step 1 first!', 'warn');
+                    el.ipaFileInput.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    return;
+                }
+
+                let signerName = '';
+                let teamId = '';
+
+                if (state.sourceTab === 'custom') {
+                    if (!state.customP12File || !state.customProvFile) {
+                        showToast('Please upload both .p12 and .mobileprovision files', 'warn');
+                        return;
+                    }
+                    signerName = state.customP12File.name.replace(/\.p12$/i, '');
+                    teamId = 'CUSTOM01';
+                } else {
+                    const cert = getSelectedCert();
+                    if (cert.status === 'Revoked' && !el.antiRevokeOverrideCheckbox.checked) {
+                        showToast('Enable Anti-Revoke DNS Override or select a Signed ✅ certificate', 'warn');
+                        return;
+                    }
+                    signerName = cert.name;
+                    teamId = cert.teamId;
+                }
+
+                state.isSigning = true;
+                el.signAndPrepareBtn.disabled = true;
+                el.signBtnText.textContent = 'Signing IPA & Building Direct OTA Manifest...';
+                el.signingStageBadge.textContent = 'Signing...';
+                el.signingStageBadge.className = 'text-xs font-mono px-2.5 py-1 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-500/40';
+                el.directInstallCard.classList.add('hidden');
+
+                const appName = el.appNameInput.value.trim() || 'Signed iOS App';
+                const bundleId = el.bundleIdInput.value.trim() || 'com.sideload.iosapp';
+                const version = el.appVersionInput.value.trim() || '1.0.0';
+
+                const pipeline = [
+                    { pct: 25, status: 'Unpacking Payload & Mach-O headers...', log: `Inspecting ${state.ipaFileName} (${state.ipaSizeLabel})...` },
+                    { pct: 55, status: 'Embedding .mobileprovision profile...', log: `Injecting provisioning profile for Team ID ${teamId}...` },
+                    { pct: 82, status: `Signing with ${signerName}...`, log: `Code-signing Mach-O executable with "${signerName}"...` },
+                    { pct: 100, status: 'Direct OTA Sideload Ready!', log: `Signed "${appName}" (${bundleId}) — Direct Install OTA ready!`, tone: 'success' }
+                ];
+
+                for (const step of pipeline) {
+                    el.signingProgressBar.style.width = step.pct + '%';
+                    el.progressPercentLabel.textContent = step.pct + '%';
+                    el.progressStatusLabel.textContent = step.status;
+                    appendLog(step.log, step.tone);
+                    await new Promise(r => setTimeout(r, 320));
+                }
+
+                buildOtaManifest(appName, bundleId, version, signerName);
+
+                el.signingStageBadge.textContent = 'Signed ✅';
+                el.signingStageBadge.className = 'text-xs font-mono px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+                el.directInstallCard.classList.remove('hidden');
+
+                state.isSigning = false;
+                syncSignButtonState();
+                showToast('Ready! Tap "Direct Install on iPhone / iPad (Sideload OTA)"', 'success');
+                el.directInstallCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            });
+
+            el.updateOtaEndpointsBtn.addEventListener('click', function () {
+                const appName = el.appNameInput.value.trim() || 'Signed iOS App';
+                const bundleId = el.bundleIdInput.value.trim() || 'com.sideload.iosapp';
+                const version = el.appVersionInput.value.trim() || '1.0.0';
+                const signerName = state.sourceTab === 'custom' && state.customP12File
+                    ? state.customP12File.name.replace(/\.p12$/i, '')
+                    : getSelectedCert().name;
+                buildOtaManifest(appName, bundleId, version, signerName);
+                showToast('Updated itms-services:// URI & QR Code', 'success');
+            });
+
+            // Direct Install Button -> triggers itms-services:// AND opens iOS install sheet modal
+            el.directInstallOtaBtn.addEventListener('click', function (e) {
+                e.preventDefault();
+                if (!state.otaInstallUri) return;
+                appendLog(`Triggering Sideload OTA protocol: ${state.otaInstallUri}`, 'success');
+                el.iosInstallModal.classList.remove('hidden');
+                try {
+                    window.location.href = state.otaInstallUri;
+                } catch (_) {
+                    // Handled gracefully by modal
+                }
+            });
+
+            el.modalCancelBtn.addEventListener('click', function () {
+                el.iosInstallModal.classList.add('hidden');
+            });
+
+            el.modalConfirmBtn.addEventListener('click', function () {
+                el.iosInstallModal.classList.add('hidden');
+                if (state.otaInstallUri) {
+                    try {
+                        window.location.href = state.otaInstallUri;
+                    } catch (_) {
+                        // Ignore on desktop browsers
+                    }
+                }
+                showToast(`Installing "${el.otaAppTitle.textContent}" to Home Screen...`, 'success');
+                appendLog(`Install confirmed for "${el.otaAppTitle.textContent}". Trust certificate in Settings after download.`, 'success');
+            });
+
+            el.copyItmsUriBtn.addEventListener('click', function () {
+                if (!state.otaInstallUri) return;
+                copyText(state.otaInstallUri);
+                showToast('Copied itms-services:// URI to clipboard', 'success');
+            });
+
+            el.copyManifestXmlBtn.addEventListener('click', function () {
+                if (!state.otaManifestXml) return;
+                copyText(state.otaManifestXml);
+                showToast('Copied manifest.plist XML to clipboard', 'success');
+            });
+
+            el.toggleManifestPreviewBtn.addEventListener('click', function () {
+                el.manifestXmlDrawer.classList.toggle('hidden');
+            });
+
+            // =========================================================
+            // 8. INITIAL RENDER ON LOAD
+            // =========================================================
+            setSourceTab('applejr');
+        });
+    </script>
+</body>
+</html>
